@@ -10,30 +10,25 @@ const GROUPS: [string, Btn[]][] = [
   [
     "Compilar",
     [
-      ["▶ Compilar", "Compilar (Ctrl+Alt+B)", "folio.compile"],
-      ["Ver PDF", "Abrir el visor PDF", "folio.showPdf"],
-      ["Ir al PDF", "SyncTeX: del código al PDF (Ctrl+Alt+J)", "folio.syncForward"],
-      ["Revisar", "Revisar el proyecto", "folio.checkProject"],
+      ["▶", "Compilar (Ctrl+Alt+B)", "folio.compile"],
+      ["PDF", "Abrir el visor PDF", "folio.showPdf"],
+      ["⇥ PDF", "SyncTeX: del código al PDF (Ctrl+Alt+J)", "folio.syncForward"],
+      ["✓", "Revisar el proyecto", "folio.checkProject"],
     ],
   ],
   [
-    "Texto",
+    "Texto y matemáticas",
     [
-      ["Párrafo…", "Estilo del párrafo: sección, subsección…", "folio.format.heading"],
+      ["§", "Estilo del párrafo: sección, subsección…", "folio.format.heading"],
       ["<b>B</b>", "Negrita (Ctrl+B)", "folio.format.bold"],
       ["<i>I</i>", "Cursiva (Ctrl+I)", "folio.format.italic"],
       ["<u>U</u>", "Subrayado", "folio.format.underline"],
-      ["<em>Énf</em>", "Énfasis (\\emph)", "folio.format.emph"],
-      ["Nota", "Nota al pie", "folio.format.footnote"],
-      ["• Lista", "Lista con viñetas", "folio.format.itemize"],
-      ["1. Lista", "Lista numerada", "folio.format.enumerate"],
-    ],
-  ],
-  [
-    "Matemáticas",
-    [
+      ["<em>emph</em>", "Énfasis (\\emph)", "folio.format.emph"],
+      ["¹", "Nota al pie", "folio.format.footnote"],
+      ["•", "Lista con viñetas", "folio.format.itemize"],
+      ["1.", "Lista numerada", "folio.format.enumerate"],
       ["$x$", "Fórmula en línea", "folio.format.inlineMath"],
-      ["Ecuación", "Entorno equation", "folio.format.equation"],
+      ["(1)", "Entorno equation", "folio.format.equation"],
     ],
   ],
   [
@@ -41,9 +36,9 @@ const GROUPS: [string, Btn[]][] = [
     [
       ["Figura", "Entorno figure", "folio.format.figure"],
       ["Tabla", "Entorno table", "folio.format.table"],
-      ["De Excel", "Pegar celdas copiadas de Excel como tabla", "folio.pasteTable"],
+      ["Excel", "Pegar celdas copiadas de Excel como tabla", "folio.pasteTable"],
       ["Enlace", "\\href", "folio.format.link"],
-      ["Cita (DOI)", "Añadir referencia por DOI", "folio.addReferenceByDoi"],
+      ["DOI", "Añadir referencia por DOI", "folio.addReferenceByDoi"],
     ],
   ],
 ];
@@ -80,24 +75,23 @@ export class ToolsView implements vscode.WebviewViewProvider {
 
   private html() {
     const nonce = randomBytes(16).toString("hex");
+    // todos los botones seguidos y pequeños; una línea fina separa los grupos (título en el tooltip)
     const group = ([name, bs]: [string, Btn[]]) =>
-      `<h3>${name}</h3><div class="grid">${bs.map(([l, t, c]) => `<button data-cmd="${c}" title="${t}">${l}</button>`).join("")}</div>`;
+      `<div class="grp" title="${name}">${bs.map(([l, t, c]) => `<button data-cmd="${c}" title="${t}" aria-label="${t}">${l}</button>`).join("")}</div>`;
     return `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'">
 <style>
-  body { padding: 4px 10px 10px; color: var(--vscode-foreground); font: var(--vscode-font-size) var(--vscode-font-family); }
-  h3 { margin: 10px 0 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--vscode-descriptionForeground); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 4px; }
-  button { font: inherit; padding: 4px 6px; border: 1px solid var(--vscode-button-border, transparent); border-radius: 3px; cursor: pointer;
-    color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body { padding: 4px 8px 6px; color: var(--vscode-foreground); font: 12px var(--vscode-font-family); }
+  .grp { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px 0; border-bottom: 1px solid var(--vscode-widget-border, transparent); }
+  .grp:last-child { border-bottom: 0; }
+  button { font: inherit; padding: 1px 7px; min-width: 24px; border: 1px solid var(--vscode-button-border, transparent); border-radius: 3px; cursor: pointer;
+    color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   button:hover { background: var(--vscode-button-secondaryHoverBackground); }
   button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
   button.primary, button.on { color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
   button.primary:hover, button.on:hover { background: var(--vscode-button-hoverBackground); }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
 </style></head><body>
-${group(GROUPS[0])}
-<div class="row"><button id="engine" data-cmd="folio.selectEngine" title="Motor de compilación (clic: cambiarlo)">Motor…</button><button id="auto" data-cmd="folio.toggleAutoCompile" title="Compilar automáticamente al escribir">Auto</button></div>
+<div class="grp" title="${GROUPS[0][0]}">${GROUPS[0][1].map(([l, t, c]) => `<button data-cmd="${c}" title="${t}" aria-label="${t}">${l}</button>`).join("")}<button id="engine" data-cmd="folio.selectEngine" title="Motor de compilación (clic: cambiarlo)">Motor…</button><button id="auto" data-cmd="folio.toggleAutoCompile" title="Compilar automáticamente al escribir">Auto</button></div>
 ${GROUPS.slice(1).map(group).join("")}
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
@@ -111,8 +105,10 @@ ${GROUPS.slice(1).map(group).join("")}
     if (m.type !== "state") return;
     document.getElementById("engine").textContent = m.engine || "Motor…";
     const auto = document.getElementById("auto");
-    auto.textContent = m.auto ? "Auto: sí" : "Auto: no";
+    auto.textContent = "Auto";
+    auto.title = m.auto ? "Compilación automática: activada (clic: desactivar)" : "Compilación automática: desactivada (clic: activar)";
     auto.classList.toggle("on", m.auto);
+    auto.setAttribute("aria-pressed", String(!!m.auto));
   });
 </script></body></html>`;
   }

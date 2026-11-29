@@ -3,7 +3,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { parseLog } from "../../src/logparse";
-import { CancelledError, cleanBuild, compile, findTexBin } from "./compile";
+import { buildDir, CancelledError, cleanBuild, compile, findTexBin } from "./compile";
 import { FolioDiagnostics, quickFixProvider } from "./diagnostics";
 import { registerNavigation } from "./navigation";
 import { ToolsView } from "./toolsView";
@@ -13,7 +13,7 @@ import { wordCount } from "../../src/outline";
 import { registerEditing } from "./editing";
 import { listAppProjects } from "./projects";
 import { checkForUpdate } from "./update";
-import { addReferenceByDoi, pasteTable, projectTexts, registerDrop } from "./tools";
+import { addReferenceByDoi, insertFile, pasteTable, projectTexts, registerDrop } from "./tools";
 
 const isLatex = (doc: vscode.TextDocument) => doc.languageId === "latex" || doc.languageId === "tex" || /\.(tex|ltx)$/i.test(doc.fileName);
 const cfg = (uri?: vscode.Uri) => vscode.workspace.getConfiguration("folio", uri);
@@ -293,6 +293,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     if (uri) await vscode.commands.executeCommand("vscode.openFolder", uri, { forceNewWindow: false });
   });
   command("folio.checkForUpdates", () => checkForUpdate(ctx, true));
+  command("folio.insertFile", (uri: vscode.Uri) => insertFile(projectFor, uri));
   // solo con la extensión instalada (no al desarrollarla ni en las pruebas)
   if (ctx.extensionMode === vscode.ExtensionMode.Production) setTimeout(() => void checkForUpdate(ctx), 5_000);
   command("folio.toggleAutoCompile", async () => {
@@ -303,7 +304,7 @@ export function activate(ctx: vscode.ExtensionContext) {
   command("folio.showPdf", async () => {
     const p = await projectFor();
     if (!p) return void vscode.window.showWarningMessage("Overfree: abre un archivo .tex del proyecto.");
-    const pdfPath = path.join(p.root, ".folio", "build", p.main.replace(/^.*[/\\]/, "").replace(/\.tex$/, ".pdf"));
+    const pdfPath = path.join(buildDir(p.root), p.main.replace(/^.*[/\\]/, "").replace(/\.tex$/, ".pdf"));
     try {
       await pdf.show(p, pdfPath, pdfPath.replace(/\.pdf$/, ".synctex.gz"), false);
     } catch {

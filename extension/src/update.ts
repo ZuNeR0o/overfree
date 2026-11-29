@@ -9,6 +9,7 @@ import { REPO, pickUpdate, type Release } from "./releases";
 const MIN_GAP = 60 * 60 * 1000;
 const LAST_CHECK = "folio.update.lastCheck";
 const SKIPPED = "folio.update.skipped";
+let badge: vscode.StatusBarItem | undefined;
 
 /** `manual`: desde el comando (avisa también si no hay nada nuevo y no respeta «omitir»). */
 export async function checkForUpdate(ctx: vscode.ExtensionContext, manual = false) {
@@ -31,10 +32,20 @@ export async function checkForUpdate(ctx: vscode.ExtensionContext, manual = fals
     return;
   }
   if (!update) {
+    badge?.hide();
     if (manual) void vscode.window.showInformationMessage(`Overfree: tienes la última versión (${current}).`);
     return;
   }
   if (!manual && ctx.globalState.get<string>(SKIPPED) === update.version) return;
+  // el aviso emergente se puede perder (otra ventana con el foco, «No molestar»…): queda también en la barra de estado
+  if (!badge) {
+    badge = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 7);
+    badge.command = "folio.checkForUpdates";
+    ctx.subscriptions.push(badge);
+  }
+  badge.text = `$(cloud-download) Overfree ${update.version}`;
+  badge.tooltip = `Actualizar Overfree LaTeX a ${update.version} (tienes ${current})`;
+  badge.show();
 
   const choice = await vscode.window.showInformationMessage(
     `Overfree LaTeX ${update.version} está disponible (tienes ${current}).`,
@@ -48,6 +59,7 @@ export async function checkForUpdate(ctx: vscode.ExtensionContext, manual = fals
   }
   if (choice === "Omitir esta versión") {
     await ctx.globalState.update(SKIPPED, update.version);
+    badge?.hide();
     return;
   }
   if (choice !== "Actualizar") return;

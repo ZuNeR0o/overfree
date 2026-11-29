@@ -12,7 +12,7 @@ import { Parse } from "../../src/overleaf/linter/latex-linter.worker";
 import { errorsToDiagnostics } from "../../src/overleaf/linter/lint-core";
 import { forward, inverse, parseSynctex } from "../../src/synctex";
 import { parseTsv, toLatexTable } from "../../src/tables";
-import { CancelledError, compile, findTexBin, validMain } from "../src/compile";
+import { buildDir, CancelledError, compile, findTexBin, validMain } from "../src/compile";
 import { engineFromSource, resolveProject } from "../src/texproject";
 import { toSnippet } from "../src/snippet";
 import { appLocations, listAppProjects } from "../src/projects";
@@ -73,7 +73,7 @@ test("compile: pasadas, bibtex con el separador de rutas del sistema y PDF", asy
   assert.equal(r.success, true);
   assert.equal(r.passes, 3, "1: bibtex → 2: «Rerun» → 3: fin");
   assert.equal(r.bin, bin);
-  const build = path.join(root, ".folio", "build");
+  const build = buildDir(root);
   assert.equal(readFileSync(path.join(build, "bibinputs.txt"), "utf8").trim(), root + ":", "BIBINPUTS con ':' fuera de Windows");
   assert.equal(readFileSync(path.join(build, "tools.txt"), "utf8").trim(), "bibtex main", "bibtex una sola vez");
   assert.ok(readFileSync(path.join(build, "main.pdf"), "utf8").includes("pasada 3"));

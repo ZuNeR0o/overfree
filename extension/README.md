@@ -7,7 +7,7 @@ Las herramientas de [Overfree](https://github.com/ZuNeR0o/overfree) dentro de tu
 
 ![Interfaz de la extensión](media/captura-interfaz.png)
 
-- **Panel Herramientas** en la barra lateral de Overfree: los botones de la barra de la app (compilar, formato, listas, fórmulas, figura, tabla, enlace, cita por DOI, motor y Auto), rotulados y siempre visibles.
+- **Panel Herramientas** en el Explorador, bajo los archivos del proyecto: los botones de la barra de la app (compilar, formato, listas, fórmulas, figura, tabla, enlace, cita por DOI, motor y Auto) en una barra compacta.
 
 - **Abrir proyecto…**: los proyectos de la app Overfree (y de Documentos/Folio) a un clic, u otra carpeta.
 - **Se actualiza sola** desde GitHub Releases: al abrir el editor (como mucho una vez por hora) busca una versión nueva y ofrece instalarla (ajuste `folio.checkForUpdates`; comando *Overfree: Buscar actualizaciones de la extensión*).
@@ -15,8 +15,8 @@ Las herramientas de [Overfree](https://github.com/ZuNeR0o/overfree) dentro de tu
   *Acciones* con todos los comandos a un clic.
 - **Compilar** (`Ctrl+Alt+B`, botón ▶ o al guardar) con el TeX del sistema (MiKTeX o TeX Live):
   pdfLaTeX, XeLaTeX o LuaLaTeX, con BibTeX, Biber, glosarios y makeindex automáticos y las pasadas
-  que haga falta. Los auxiliares van a `.folio/build/`, como en la app, así que un proyecto de Overfree
-  compila igual en los dos sitios. `Esc` cancela.
+  que haga falta. Los auxiliares van a una carpeta local fuera del proyecto
+  (caché del usuario), así que un proyecto en Google Drive u OneDrive no sincroniza cientos de temporales. `Esc` cancela.
 - **Compilación automática al escribir** (como «Auto» en la app): clic en *Auto* en la barra de estado
   o el ajuste `folio.compileOnType`. Guarda tras 1,5 s sin escribir y compila.
 - **Motor en la barra de estado**: muestra el que se usa (p. ej. *LuaLaTeX (auto)*); clic para elegir
@@ -43,7 +43,7 @@ Las herramientas de [Overfree](https://github.com/ZuNeR0o/overfree) dentro de tu
   faltan, `sin` → `\sin`, comillas rectas.
 - **Tablas**: *Overfree: Pegar como tabla LaTeX* convierte las celdas copiadas de Excel o LibreOffice
   en una tabla `booktabs` (con columnas `S` si usas `siunitx`). Soltar un `.csv` en el editor también.
-- **Figuras**: soltar una imagen del proyecto en el editor inserta el `figure`.
+- **Figuras**: pega una captura (Ctrl+V) o suelta una imagen o PDF en el editor (con Mayús): se guarda en `figuras/` y se inserta el `figure`. Clic derecho en una imagen o `.tex` del Explorador → *Insertar en el documento LaTeX*.
 - **Referencias por DOI**: *Overfree: Añadir referencia por DOI* descarga la entrada BibTeX, la añade al
   `.bib` del documento y escribe el `\cite{…}`.
 

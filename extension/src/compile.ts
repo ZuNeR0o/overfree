@@ -1,9 +1,11 @@
 // Compilación con el TeX instalado (MiKTeX o TeX Live). Es la misma orquestación que la app
 // de escritorio (src-tauri/src/native.rs), para que un proyecto compile igual en los dos:
-// los auxiliares van a <proyecto>/.folio/build, biber/bibtex/makeindex tras la primera
+// los auxiliares van a una carpeta local (buildDir: fuera del proyecto, que puede estar en Drive), biber/bibtex/makeindex tras la primera
 // pasada y se repite mientras LaTeX lo pida (máximo 5 pasadas). Sin dependencias de VS Code.
 
 import { spawn, type ChildProcess } from "node:child_process";
+import { createHash } from "node:crypto";
+import { homedir } from "node:os";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
@@ -143,6 +145,17 @@ async function mirrorDirs(src: string, dst: string) {
   }
 }
 
+/** Carpeta de compilación del proyecto, fuera de él: si la carpeta está en Google Drive/OneDrive,
+ * los auxiliares (cientos de escrituras por compilación) no se sincronizan. Va en la caché del
+ * usuario (no en /tmp, compartido). Si esa ruta tiene acentos (usuario «José» en Windows), TeX
+ * puede fallar con -output-directory: entonces se usa <proyecto>/.folio/build como antes. */
+export function buildDir(root: string) {
+  const cache = process.env.LOCALAPPDATA || process.env.XDG_CACHE_HOME || path.join(homedir(), process.platform === "darwin" ? "Library/Caches" : ".cache");
+  const id = createHash("sha1").update(path.resolve(root)).digest("hex").slice(0, 12);
+  const dir = path.join(cache, "overfree-build", `${path.basename(root).replace(/[^\w-]+/g, "_")}-${id}`);
+  return /^[\x20-\x7e]*$/.test(dir) ? dir : path.join(root, ".folio", "build");
+}
+
 const read = (p: string) => fs.readFile(p, "latin1").catch(() => ""); // el .log no siempre es UTF-8
 
 export type CompileOptions = {
@@ -177,7 +190,7 @@ export async function compile(o: CompileOptions): Promise<CompileResult> {
   if (!validMain(o.main) || !existsSync(path.join(o.root, o.main))) throw new Error(`Archivo principal no válido: ${o.main}`);
   if (!isDir(o.root)) throw new Error(`No existe la carpeta del proyecto: ${o.root}`);
 
-  const build = path.join(o.root, ".folio", "build");
+  const build = buildDir(o.root);
   await fs.mkdir(build, { recursive: true });
   await mirrorDirs(o.root, build);
 
@@ -247,5 +260,6 @@ export async function compile(o: CompileOptions): Promise<CompileResult> {
 }
 
 export async function cleanBuild(root: string) {
-  await fs.rm(path.join(root, ".folio", "build"), { recursive: true, force: true });
+  await fs.rm(buildDir(root), { recursive: true, force: true });
+  await fs.rm(path.join(root, ".folio", "build"), { recursive: true, force: true }); // la de versiones anteriores
 }

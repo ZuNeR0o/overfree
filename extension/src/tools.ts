@@ -1,6 +1,7 @@
 // Ayudas de edición de Overfree: tablas desde Excel/CSV, figuras al soltar imágenes y
 // referencias por DOI.
 
+import { existsSync, statSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
@@ -67,12 +68,44 @@ export async function pasteTable(project: TexProject | null) {
   vscode.window.setStatusBarMessage(`Overfree: tabla de ${t.rows.length}×${t.rows[0].length} insertada.${hint}`, 6000);
 }
 
-// ---------- Soltar archivos en el editor ----------
+// ---------- Imágenes y archivos en el editor ----------
 
 const IMAGE = /\.(png|jpe?g|pdf|eps|svg)$/i;
+// carpetas de imágenes habituales; si no hay ninguna, se crea la primera
+const FIG_DIRS = ["figuras", "figures", "imagenes", "images", "img"];
+
+/** Ruta (relativa al proyecto) libre para guardar la imagen `name` en la carpeta de imágenes. */
+export function figureTarget(root: string, name: string) {
+  const isDir = (d: string) => statSync(path.join(root, d), { throwIfNoEntry: false })?.isDirectory();
+  const dir = FIG_DIRS.find(isDir) ?? FIG_DIRS[0];
+  const ext = path.extname(name).toLowerCase();
+  // sin espacios ni acentos: \includegraphics los lleva mal
+  const base = path.basename(name, path.extname(name)).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "") || "imagen";
+  let rel = `${dir}/${base}${ext}`;
+  for (let i = 2; existsSync(path.join(root, rel)); i++) rel = `${dir}/${base}-${i}${ext}`;
+  return rel;
+}
+
+function figureSnippet(rel: string) {
+  const name = path.posix.basename(rel).replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "-");
+  const s = new vscode.SnippetString();
+  s.appendText(`\\begin{figure}[h]\n  \\centering\n  \\includegraphics[width=0.8\\linewidth]{${rel}}\n  \\caption{`);
+  s.appendPlaceholder("");
+  s.appendText(`}\n  \\label{fig:${name}}\n\\end{figure}\n`);
+  return s;
+}
+
+/** Edición que crea la imagen en el proyecto (se deshace con Ctrl+Z junto con el texto). */
+function createIn(root: string, rel: string, contents: Uint8Array) {
+  const edit = new vscode.WorkspaceEdit();
+  edit.createFile(vscode.Uri.file(path.join(root, rel)), { contents, ignoreIfExists: true });
+  return edit;
+}
+
+const FIGURE_KIND = vscode.DocumentDropOrPasteEditKind.Empty.append("folio", "figure");
 
 export function registerDrop(getProject: (doc: vscode.TextDocument) => Promise<TexProject | null>) {
-  return vscode.languages.registerDocumentDropEditProvider(LATEX, {
+  const drop = vscode.languages.registerDocumentDropEditProvider(LATEX, {
     async provideDocumentDropEdits(doc, position, data) {
       const list = await data.get("text/uri-list")?.asString();
       const uris = (list ?? "")
@@ -90,20 +123,61 @@ export function registerDrop(getProject: (doc: vscode.TextDocument) => Promise<T
         const t = await tableFor(project, doc, doc.offsetAt(position), text);
         return t ? new vscode.DocumentDropEdit(t.tex) : undefined;
       }
-      // una imagen del proyecto, en un figure
+      // una imagen, en un figure; si viene de fuera del proyecto, se copia a figuras/
       if (IMAGE.test(file) && project) {
-        if (!isInside(file, project.root)) return undefined;
-        const rel = relPath(project.root, file);
-        const name = path.basename(file).replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "-");
-        const s = new vscode.SnippetString();
-        s.appendText(`\\begin{figure}[h]\n  \\centering\n  \\includegraphics[width=0.8\\linewidth]{${rel}}\n  \\caption{`);
-        s.appendPlaceholder("");
-        s.appendText(`}\n  \\label{fig:${name}}\n\\end{figure}\n`);
-        return new vscode.DocumentDropEdit(s);
+        if (isInside(file, project.root)) return new vscode.DocumentDropEdit(figureSnippet(relPath(project.root, file)));
+        const bytes = await fs.readFile(file).catch(() => null); // carpeta, enlace roto…
+        if (!bytes) return undefined;
+        const rel = figureTarget(project.root, path.basename(file));
+        const e = new vscode.DocumentDropEdit(figureSnippet(rel), `Copiar a ${rel} e insertar figura`, FIGURE_KIND);
+        e.additionalEdit = createIn(project.root, rel, bytes);
+        return e;
       }
       return undefined;
     },
   });
+
+  // pegar una imagen del portapapeles (captura de pantalla): se guarda en figuras/ y se inserta el figure
+  const paste = vscode.languages.registerDocumentPasteEditProvider(
+    LATEX,
+    {
+      async provideDocumentPasteEdits(doc, _ranges, data) {
+        const project = await getProject(doc);
+        if (!project) return undefined;
+        for (const [mime, ext] of [["image/png", ".png"], ["image/jpeg", ".jpg"]]) {
+          const file = data.get(mime)?.asFile();
+          if (!file) continue;
+          if (file.uri?.scheme === "file" && isInside(file.uri.fsPath, project.root)) {
+            return [new vscode.DocumentPasteEdit(figureSnippet(relPath(project.root, file.uri.fsPath)), "Insertar figura", FIGURE_KIND)];
+          }
+          const stamp = new Date().toISOString().slice(0, 19).replace(/\D/g, "");
+          const base = file.uri?.scheme === "file" ? path.parse(file.uri.fsPath).name : `captura-${stamp}`;
+          const rel = figureTarget(project.root, base + ext); // la extensión según el formato de los datos
+          const e = new vscode.DocumentPasteEdit(figureSnippet(rel), `Guardar en ${rel} e insertar figura`, FIGURE_KIND);
+          // Excel, Word o el navegador copian texto e imagen a la vez: Ctrl+V pega el texto; la figura queda en «Pegar como…»
+          e.yieldTo = [vscode.DocumentDropOrPasteEditKind.Text];
+          e.additionalEdit = createIn(project.root, rel, await file.data());
+          return [e];
+        }
+        return undefined;
+      },
+    },
+    { providedPasteEditKinds: [FIGURE_KIND], pasteMimeTypes: ["image/png", "image/jpeg"] },
+  );
+  return vscode.Disposable.from(drop, paste);
+}
+
+/** Clic derecho en el Explorador: inserta la imagen (figure) o el .tex (\input) en el editor LaTeX. */
+export async function insertFile(getProject: (doc: vscode.TextDocument) => Promise<TexProject | null>, uri: vscode.Uri | undefined) {
+  const ed = [vscode.window.activeTextEditor, ...vscode.window.visibleTextEditors].find((e) => e && /^(la)?tex$/.test(e.document.languageId));
+  if (!uri || !ed) return void vscode.window.showWarningMessage("Overfree: abre el archivo .tex donde quieres insertarlo.");
+  const project = await getProject(ed.document);
+  if (!project || !isInside(uri.fsPath, project.root)) return void vscode.window.showWarningMessage("Overfree: el archivo no está dentro del proyecto.");
+  const rel = relPath(project.root, uri.fsPath);
+  const snippet = /\.tex$/i.test(rel) ? new vscode.SnippetString().appendText(`\\input{${rel.replace(/\.tex$/i, "")}}\n`) : IMAGE.test(rel) ? figureSnippet(rel) : null;
+  if (!snippet) return;
+  const shown = await vscode.window.showTextDocument(ed.document, ed.viewColumn);
+  await shown.insertSnippet(snippet);
 }
 
 // ---------- Referencias por DOI ----------

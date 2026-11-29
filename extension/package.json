@@ -2,7 +2,7 @@
   "name": "folio-latex",
   "displayName": "Overfree LaTeX",
   "description": "Lo mejor de Overfree dentro de VS Code y Antigravity: compilación con el TeX del sistema, errores explicados en español, visor PDF con SyncTeX, revisión en vivo, revisión del proyecto, tablas desde Excel/CSV y referencias por DOI.",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "publisher": "zuner0o",
   "license": "AGPL-3.0-only",
   "icon": "media/icon.png",
@@ -12,7 +12,7 @@
     "directory": "extension"
   },
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": "^1.97.0"
   },
   "categories": [
     "Programming Languages",
@@ -194,6 +194,11 @@
         "command": "folio.checkForUpdates",
         "title": "Buscar actualizaciones de la extensión",
         "category": "Overfree"
+      },
+      {
+        "command": "folio.insertFile",
+        "title": "Insertar en el documento LaTeX",
+        "category": "Overfree"
       }
     ],
     "keybindings": [
@@ -239,6 +244,13 @@
     "views": {
       "folio": [
         {
+          "id": "folio.actions",
+          "name": "Acciones",
+          "icon": "media/overfree.svg"
+        }
+      ],
+      "explorer": [
+        {
           "type": "webview",
           "id": "folio.tools",
           "name": "Herramientas",
@@ -248,12 +260,6 @@
           "id": "folio.outline",
           "name": "Esquema",
           "icon": "media/overfree.svg"
-        },
-        {
-          "id": "folio.actions",
-          "name": "Acciones",
-          "icon": "media/overfree.svg",
-          "visibility": "collapsed"
         }
       ]
     },
@@ -475,6 +481,17 @@
         {
           "command": "folio.format.table",
           "when": "editorLangId == latex || editorLangId == tex"
+        },
+        {
+          "command": "folio.insertFile",
+          "when": "false"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "folio.insertFile",
+          "when": "resourceExtname =~ /^\\.(png|jpe?g|pdf|eps|svg|tex)$/i",
+          "group": "navigation@9"
         }
       ]
     },
@@ -573,7 +590,7 @@
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
-    "@types/vscode": "1.85.0",
+    "@types/vscode": "1.97.0",
     "@vscode/vsce": "^3.2.0",
     "esbuild": "^0.25.0",
     "typescript": "^5.6.0"

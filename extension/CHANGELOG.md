@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.1.11
+
+- **Herramientas y Esquema en el Explorador**, bajo los archivos del proyecto: subir imágenes o PDF, renombrar y crear carpetas sin cambiar de panel. Herramientas ocupa mucho menos (botones compactos).
+- **Pegar una captura** (`Ctrl+V`) en un `.tex`: se guarda en `figuras/` y se inserta el `figure`. Soltar una imagen o PDF de fuera del proyecto (con `Mayús`) la copia también a `figuras/`.
+- **Clic derecho en el Explorador → Insertar en el documento LaTeX**: una imagen como `figure`, un `.tex` como `\input`.
+- Los **auxiliares de compilación** van a la caché local del usuario, fuera del proyecto: una carpeta en Google Drive u OneDrive ya no sincroniza cientos de temporales. *Overfree: Borrar archivos auxiliares* borra también el antiguo `.folio/build`.
+- Si hay una versión nueva de la extensión, además del aviso aparece **«Overfree X» en la barra de estado**.
+- Requiere VS Code 1.97 o posterior (Antigravity lo cumple).
+
 ## 0.1.10
 
 - **Panel Herramientas** en la barra lateral de Overfree, como la barra de la app: compilar, ver PDF, ir al PDF, revisar, motor y Auto, formato de texto, listas, fórmulas, figura, tabla, tabla desde Excel, enlace y cita por DOI. Siempre visible, sin depender del ancho del editor.

@@ -4,11 +4,13 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { inverse, parseSynctex } from "../../../src/synctex";
 import type { PdfPanel } from "../../src/pdfPanel";
+import { buildDir } from "../../src/compile";
+import { figureTarget } from "../../src/tools";
 
 type Api = { pdf: PdfPanel; isCompiling: () => boolean; outline: { rebuildOutline: () => Promise<void>; outlineRoots: () => { label: string; children: { label: string }[] }[] } };
 
@@ -79,7 +81,7 @@ export async function run() {
 
   await step("compila con TeX Live y muestra el PDF en el webview", async () => {
     await vscode.commands.executeCommand("folio.compile");
-    assert.ok(existsSync(path.join(ws, ".folio", "build", "main.pdf")), "main.pdf en .folio/build");
+    assert.ok(existsSync(path.join(buildDir(ws), "main.pdf")), "main.pdf en la carpeta de compilación");
     const st = await waitFor("PDF dibujado", () => api.pdf.renderState);
     assert.equal(st.error, undefined, st.error);
     assert.ok(st.pages >= 1, `páginas: ${st.pages}`);
@@ -96,10 +98,10 @@ export async function run() {
   });
 
   await step("BibTeX resuelve las citas (BIBINPUTS con ':')", async () => {
-    const log = readFileSync(path.join(ws, ".folio", "build", "main.log"), "latin1");
+    const log = readFileSync(path.join(buildDir(ws), "main.log"), "latin1");
     assert.doesNotMatch(log, /Citation `einstein' .*undefined/);
-    assert.ok(existsSync(path.join(ws, ".folio", "build", "main.bbl")), "main.bbl");
-    assert.match(readFileSync(path.join(ws, ".folio", "build", "main.bbl"), "utf8"), /Einstein/);
+    assert.ok(existsSync(path.join(buildDir(ws), "main.bbl")), "main.bbl");
+    assert.match(readFileSync(path.join(buildDir(ws), "main.bbl"), "utf8"), /Einstein/);
   });
 
   await step("revisión del proyecto: \\ref roto en otro archivo", async () => {
@@ -126,7 +128,7 @@ export async function run() {
     const r = rect;
     await api.pdf.inverseAt(r.page, (r.left + r.right) / 2, (r.top + r.bottom) / 2);
     const ed = await waitFor("editor en main.tex", () => vscode.window.activeTextEditor?.document.fileName === main.fsPath && vscode.window.activeTextEditor, 5000).catch(async (e) => {
-      const data = await parseSynctex(new Uint8Array(readFileSync(path.join(ws, ".folio", "build", "main.synctex.gz"))), ["main.tex", "capitulo.tex"]);
+      const data = await parseSynctex(new Uint8Array(readFileSync(path.join(buildDir(ws), "main.synctex.gz"))), ["main.tex", "capitulo.tex"]);
       const hit = inverse(data, r.page, (r.left + r.right) / 2, (r.top + r.bottom) / 2);
       const ae = vscode.window.activeTextEditor;
       throw new Error(`${e.message}; rect=${JSON.stringify(r)} inverse=${JSON.stringify(hit)} files=${JSON.stringify(data.files)} activo=${ae?.document.fileName}:${ae?.selection.active.line}`);
@@ -289,12 +291,37 @@ export async function run() {
     shot("4-final");
   });
 
+  await step("imágenes: carpeta figuras/, insertar desde el Explorador", async () => {
+    assert.ok(!buildDir(ws).startsWith(ws), "la compilación no escribe en el proyecto");
+    assert.ok(!existsSync(path.join(ws, ".folio", "build")), "sin .folio/build en el proyecto");
+    assert.equal(figureTarget(ws, "Mi Gráfica ñ.PNG"), "figuras/Mi-Grafica-n.png");
+    // lo que hacen pegar/soltar: el WorkspaceEdit crea la carpeta y el archivo
+    const edit = new vscode.WorkspaceEdit();
+    edit.createFile(vscode.Uri.file(path.join(ws, "figuras", "a.png")), { contents: new Uint8Array([0x89, 0x50]), ignoreIfExists: true });
+    assert.ok(await vscode.workspace.applyEdit(edit));
+    assert.ok(existsSync(path.join(ws, "figuras", "a.png")), "figuras/a.png creada");
+    assert.equal(figureTarget(ws, "a.png"), "figuras/a-2.png", "no pisa una imagen existente");
+
+    const ed = await vscode.window.showTextDocument(main, { viewColumn: vscode.ViewColumn.One, selection: new vscode.Range(8, 0, 8, 0) });
+    const before = ed.document.getText();
+    await vscode.commands.executeCommand("folio.insertFile", vscode.Uri.file(path.join(ws, "figuras", "a.png")));
+    assert.match(ed.document.getText(), /\\includegraphics\[width=0\.8\\linewidth\]\{figuras\/a\.png\}/);
+    await vscode.commands.executeCommand("undo");
+    assert.equal(ed.document.getText(), before);
+    mkdirSync(path.join(ws, "partes"), { recursive: true });
+    writeFileSync(path.join(ws, "partes", "anexo.tex"), "Anexo\n");
+    await vscode.commands.executeCommand("folio.insertFile", vscode.Uri.file(path.join(ws, "partes", "anexo.tex")));
+    assert.ok(ed.document.getText().includes("\\input{partes/anexo}"));
+    await vscode.commands.executeCommand("undo");
+    await ed.document.save();
+  });
+
   await step("captura de la interfaz", async () => {
     await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar");
     await vscode.commands.executeCommand("workbench.action.closePanel");
     await vscode.commands.executeCommand("notifications.clearAll");
-    await vscode.commands.executeCommand("workbench.view.extension.folio");
-    await vscode.commands.executeCommand("folio.tools.focus"); // el panel Herramientas existe y se abre
+    await vscode.commands.executeCommand("workbench.view.explorer");
+    await vscode.commands.executeCommand("folio.tools.focus"); // Herramientas está en el Explorador, bajo los archivos
     await vscode.window.showTextDocument(main, { viewColumn: vscode.ViewColumn.One, selection: new vscode.Range(6, 0, 6, 0) });
     await vscode.commands.executeCommand("folio.showPdf");
     await vscode.window.showTextDocument(main, { viewColumn: vscode.ViewColumn.One });
