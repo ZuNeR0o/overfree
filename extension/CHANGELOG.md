@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.1.12
+
+- **La actualización automática falla en Antigravity con «No Servers»**: si el editor rechaza la instalación por la API, se prueba la acción *Install from VSIX* y, por último, el CLI del propio editor (`antigravity --install-extension`).
+
 ## 0.1.11
 
 - **Herramientas y Esquema en el Explorador**, bajo los archivos del proyecto: subir imágenes o PDF, renombrar y crear carpetas sin cambiar de panel. Herramientas ocupa mucho menos (botones compactos).

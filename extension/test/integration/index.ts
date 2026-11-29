@@ -11,6 +11,7 @@ import { inverse, parseSynctex } from "../../../src/synctex";
 import type { PdfPanel } from "../../src/pdfPanel";
 import { buildDir } from "../../src/compile";
 import { figureTarget } from "../../src/tools";
+import { editorCli } from "../../src/update";
 
 type Api = { pdf: PdfPanel; isCompiling: () => boolean; outline: { rebuildOutline: () => Promise<void>; outlineRoots: () => { label: string; children: { label: string }[] }[] } };
 
@@ -314,6 +315,12 @@ export async function run() {
     assert.ok(ed.document.getText().includes("\\input{partes/anexo}"));
     await vscode.commands.executeCommand("undo");
     await ed.document.save();
+  });
+
+  await step("actualizar: se encuentra el CLI del editor (alternativa a la API)", async () => {
+    const cli = editorCli();
+    assert.ok(cli && existsSync(cli), `CLI: ${cli}`);
+    assert.match(execFileSync(cli, ["--version"], { encoding: "utf8" }), /^\d+\.\d+/);
   });
 
   await step("captura de la interfaz", async () => {

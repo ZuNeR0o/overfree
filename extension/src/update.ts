@@ -1,7 +1,10 @@
 // Actualización de la extensión desde GitHub Releases (no viene de ninguna tienda, así que
 // el editor no la actualiza solo): consulta, pregunta, descarga el .vsix e instala.
 
+import { spawn } from "node:child_process";
+import { readdirSync } from "node:fs";
 import * as fs from "node:fs/promises";
+import * as path from "node:path";
 import * as vscode from "vscode";
 import { REPO, pickUpdate, type Release } from "./releases";
 
@@ -79,7 +82,7 @@ export async function checkForUpdate(ctx: vscode.ExtensionContext, manual = fals
         return uri;
       },
     );
-    await vscode.commands.executeCommand("workbench.extensions.installExtension", file);
+    await installVsix(file);
     void fs.rm(file.fsPath, { force: true }).catch(() => undefined);
   } catch (e) {
     const open = await vscode.window.showErrorMessage(
@@ -95,4 +98,44 @@ export async function checkForUpdate(ctx: vscode.ExtensionContext, manual = fals
     "Recargar ventana",
   );
   if (reload) void vscode.commands.executeCommand("workbench.action.reloadWindow");
+}
+
+/** CLI del editor (`code`, `antigravity`…): <instalación>/resources/app → <instalación>/bin. */
+export function editorCli(): string | null {
+  const bin = path.join(vscode.env.appRoot, "..", "..", "bin");
+  const win = process.platform === "win32";
+  try {
+    // sin code-tunnel, copilot-shim…
+    const name = readdirSync(bin).find((n) => !n.includes("-") && (win ? n.endsWith(".cmd") : !n.includes(".")));
+    return name ? path.join(bin, name) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Instala el .vsix. Algunos editores basados en VS Code (Antigravity) rechazan el comando de la API
+ * con «No Servers»: se prueba la acción «Install from VSIX» y, por último, el CLI del propio editor. */
+async function installVsix(file: vscode.Uri) {
+  const errors: string[] = [];
+  for (const [cmd, arg] of [["workbench.extensions.installExtension", file], ["workbench.extensions.command.installFromVSIX", [file]]] as const) {
+    try {
+      await vscode.commands.executeCommand(cmd, arg);
+      return;
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e));
+    }
+  }
+  const cli = editorCli();
+  if (!cli) throw new Error(errors.join("; "));
+  const win = process.platform === "win32";
+  await new Promise<void>((resolve, reject) => {
+    const q = (a: string) => (win ? `"${a}"` : a);
+    // .cmd necesita shell en Windows; las rutas van entre comillas (vienen del editor, no del usuario)
+    const p = spawn(q(cli), ["--install-extension", q(file.fsPath), "--force"], { shell: win, windowsHide: true });
+    let out = "";
+    p.stdout?.on("data", (d) => (out += d));
+    p.stderr?.on("data", (d) => (out += d));
+    p.on("error", reject);
+    p.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`${errors.join("; ")}; CLI: ${out.trim() || `código ${code}`}`))));
+  });
 }
