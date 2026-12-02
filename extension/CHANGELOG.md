@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.1.13
+
+- **El PDF se guarda en la carpeta del proyecto** en cada compilación (`main.tex` → `main.pdf`). Antes solo quedaba en la carpeta de compilación.
+- **Guardar PDF como…** (botón en Herramientas y comando): elige nombre y carpeta. Si lo guardas dentro del proyecto, ese archivo se actualiza en cada compilación (ajuste `folio.pdf.name`, que se guarda en `.vscode/settings.json` del proyecto y viaja con él por Drive).
+
 ## 0.1.12
 
 - **La actualización automática falla en Antigravity con «No Servers»**: si el editor rechaza la instalación por la API, se prueba la acción *Install from VSIX* y, por último, el CLI del propio editor (`antigravity --install-extension`).

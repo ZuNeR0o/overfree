@@ -317,6 +317,19 @@ export async function run() {
     await ed.document.save();
   });
 
+  await step("el PDF se guarda en el proyecto, con el nombre elegido", async () => {
+    assert.ok(existsSync(path.join(ws, "main.pdf")), "main.pdf junto a main.tex");
+    const c = vscode.workspace.getConfiguration("folio");
+    await c.update("pdf.name", "entregas/Informe final", vscode.ConfigurationTarget.Workspace);
+    try {
+      await vscode.window.showTextDocument(main, { viewColumn: vscode.ViewColumn.One });
+      await vscode.commands.executeCommand("folio.compile");
+      assert.ok(existsSync(path.join(ws, "entregas", "Informe final.pdf")), "entregas/Informe final.pdf");
+    } finally {
+      await c.update("pdf.name", undefined, vscode.ConfigurationTarget.Workspace);
+    }
+  });
+
   await step("actualizar: se encuentra el CLI del editor (alternativa a la API)", async () => {
     const cli = editorCli();
     assert.ok(cli && existsSync(cli), `CLI: ${cli}`);

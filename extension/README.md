@@ -16,7 +16,8 @@ Las herramientas de [Overfree](https://github.com/ZuNeR0o/overfree) dentro de tu
 - **Compilar** (`Ctrl+Alt+B`, botón ▶ o al guardar) con el TeX del sistema (MiKTeX o TeX Live):
   pdfLaTeX, XeLaTeX o LuaLaTeX, con BibTeX, Biber, glosarios y makeindex automáticos y las pasadas
   que haga falta. Los auxiliares van a una carpeta local fuera del proyecto
-  (caché del usuario), así que un proyecto en Google Drive u OneDrive no sincroniza cientos de temporales. `Esc` cancela.
+  (caché del usuario), así que un proyecto en Google Drive u OneDrive no sincroniza cientos de temporales.
+  El PDF sí se guarda en el proyecto (`main.pdf`, o el nombre que elijas con *Guardar PDF como…*). `Esc` cancela.
 - **Compilación automática al escribir** (como «Auto» en la app): clic en *Auto* en la barra de estado
   o el ajuste `folio.compileOnType`. Guarda tras 1,5 s sin escribir y compila.
 - **Motor en la barra de estado**: muestra el que se usa (p. ej. *LuaLaTeX (auto)*); clic para elegir

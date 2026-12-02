@@ -2,7 +2,7 @@
   "name": "folio-latex",
   "displayName": "Overfree LaTeX",
   "description": "Lo mejor de Overfree dentro de VS Code y Antigravity: compilación con el TeX del sistema, errores explicados en español, visor PDF con SyncTeX, revisión en vivo, revisión del proyecto, tablas desde Excel/CSV y referencias por DOI.",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "publisher": "zuner0o",
   "license": "AGPL-3.0-only",
   "icon": "media/icon.png",
@@ -199,6 +199,12 @@
         "command": "folio.insertFile",
         "title": "Insertar en el documento LaTeX",
         "category": "Overfree"
+      },
+      {
+        "command": "folio.savePdfAs",
+        "title": "Guardar PDF como…",
+        "category": "Overfree",
+        "icon": "$(save-as)"
       }
     ],
     "keybindings": [
@@ -538,6 +544,12 @@
           "type": "boolean",
           "default": true,
           "description": "Abrir el visor PDF al lado tras compilar con éxito."
+        },
+        "folio.pdf.name": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "Nombre del PDF que se guarda en la carpeta del proyecto al compilar (p. ej. `Informe final.pdf` o `entregas/tarea.pdf`). Vacío: el del archivo principal (`main.tex` → `main.pdf`). *Overfree: Guardar PDF como…* lo cambia."
         },
         "folio.pdf.invertInDarkTheme": {
           "type": "boolean",

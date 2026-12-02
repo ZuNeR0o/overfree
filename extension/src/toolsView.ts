@@ -12,6 +12,7 @@ const GROUPS: [string, Btn[]][] = [
     [
       ["▶", "Compilar (Ctrl+Alt+B)", "folio.compile"],
       ["PDF", "Abrir el visor PDF", "folio.showPdf"],
+      ["Guardar PDF…", "Guardar el PDF con otro nombre (se actualiza en cada compilación)", "folio.savePdfAs"],
       ["⇥ PDF", "SyncTeX: del código al PDF (Ctrl+Alt+J)", "folio.syncForward"],
       ["✓", "Revisar el proyecto", "folio.checkProject"],
     ],

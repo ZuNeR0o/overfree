@@ -1,5 +1,6 @@
 // Overfree para VS Code y Antigravity (fork de VS Code): mismo .vsix para los dos.
 
+import { copyFile, mkdir } from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { parseLog } from "../../src/logparse";
@@ -17,6 +18,15 @@ import { addReferenceByDoi, insertFile, pasteTable, projectTexts, registerDrop }
 
 const isLatex = (doc: vscode.TextDocument) => doc.languageId === "latex" || doc.languageId === "tex" || /\.(tex|ltx)$/i.test(doc.fileName);
 const cfg = (uri?: vscode.Uri) => vscode.workspace.getConfiguration("folio", uri);
+
+/** Dónde se guarda el PDF del proyecto: folio.pdf.name (relativo al proyecto) o <principal>.pdf junto a él. */
+function pdfTarget(p: TexProject) {
+  let name = cfg(vscode.Uri.file(p.root)).get<string>("pdf.name", "").trim() || p.main.replace(/\.tex$/i, "");
+  if (!/\.pdf$/i.test(name)) name += ".pdf";
+  const abs = path.resolve(p.root, name);
+  // un ajuste que apunte fuera del proyecto (o a la carpeta de compilación) no se usa
+  return isInside(abs, p.root) ? abs : path.resolve(p.root, p.main.replace(/\.tex$/i, "") + ".pdf");
+}
 
 function debounce<A extends unknown[]>(ms: number, fn: (...a: A) => void) {
   const timers = new Map<string, NodeJS.Timeout>();
@@ -133,6 +143,16 @@ export function activate(ctx: vscode.ExtensionContext) {
       if (r.success && r.pdfPath) {
         status.text = errors ? `$(warning) Overfree: ${errors} error(es)` : `$(check) Overfree`;
         status.tooltip = `${project.main} · ${project.engine} · ${r.passes} pasada(s) · ${secs} s`;
+        const saved = pdfTarget(project);
+        try {
+          await mkdir(path.dirname(saved), { recursive: true });
+          await copyFile(r.pdfPath, saved);
+          status.tooltip += `\nPDF: ${path.relative(project.root, saved)}`;
+        } catch (e) {
+          // en Windows, un PDF abierto en Acrobat está bloqueado
+          vscode.window.setStatusBarMessage(`Overfree: no se pudo guardar ${path.basename(saved)} (¿abierto en otro programa?)`, 8000);
+          output.appendLine(`No se pudo copiar el PDF a ${saved}: ${e instanceof Error ? e.message : e}`);
+        }
         if (c.get<boolean>("pdf.openAfterCompile", true) || pdf.isOpen) await pdf.show(project, r.pdfPath, r.synctexPath);
       } else {
         status.text = `$(error) Overfree: sin PDF`;
@@ -293,6 +313,23 @@ export function activate(ctx: vscode.ExtensionContext) {
     if (uri) await vscode.commands.executeCommand("vscode.openFolder", uri, { forceNewWindow: false });
   });
   command("folio.checkForUpdates", () => checkForUpdate(ctx, true));
+  command("folio.savePdfAs", async () => {
+    const p = await projectFor();
+    if (!p) return void vscode.window.showWarningMessage("Overfree: abre un archivo .tex del proyecto.");
+    const built = path.join(buildDir(p.root), p.main.replace(/^.*[/\\]/, "").replace(/\.tex$/, ".pdf"));
+    const dest = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(pdfTarget(p)), filters: { PDF: ["pdf"] }, saveLabel: "Guardar PDF" });
+    if (!dest) return;
+    try {
+      await copyFile(built, dest.fsPath);
+    } catch {
+      return void vscode.window.showWarningMessage("Overfree: aún no hay PDF (compila primero) o el archivo está abierto en otro programa.");
+    }
+    // dentro del proyecto y con carpeta abierta: ese nombre se actualiza en cada compilación
+    const inProject = isInside(dest.fsPath, p.root) && vscode.workspace.getWorkspaceFolder(vscode.Uri.file(p.root));
+    if (inProject && (await setSetting("pdf.name", path.relative(p.root, dest.fsPath).replace(/\\/g, "/")))) {
+      vscode.window.setStatusBarMessage(`Overfree: PDF guardado en ${path.basename(dest.fsPath)}; se actualizará al compilar.`, 6000);
+    } else vscode.window.setStatusBarMessage(`Overfree: PDF guardado en ${dest.fsPath}.`, 6000);
+  });
   command("folio.insertFile", (uri: vscode.Uri) => insertFile(projectFor, uri));
   // solo con la extensión instalada (no al desarrollarla ni en las pruebas)
   if (ctx.extensionMode === vscode.ExtensionMode.Production) setTimeout(() => void checkForUpdate(ctx), 5_000);
