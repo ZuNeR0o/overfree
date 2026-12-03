@@ -12,6 +12,7 @@ import type { PdfPanel } from "../../src/pdfPanel";
 import { buildDir } from "../../src/compile";
 import { figureTarget } from "../../src/tools";
 import { editorCli } from "../../src/update";
+import { unzipSync } from "fflate";
 
 type Api = { pdf: PdfPanel; isCompiling: () => boolean; outline: { rebuildOutline: () => Promise<void>; outlineRoots: () => { label: string; children: { label: string }[] }[] } };
 
@@ -328,6 +329,46 @@ export async function run() {
     } finally {
       await c.update("pdf.name", undefined, vscode.ConfigurationTarget.Workspace);
     }
+  });
+
+  await step("fórmula al pasar el ratón (con \\newcommand del documento)", async () => {
+    const f = path.join(ws, "mates.tex");
+    writeFileSync(f, "\\newcommand{\\R}{\\mathbb{R}}\nSea $x \\in \\R$ y\n\\begin{align}\n a&=b\\\\ c&=d\n\\end{align}\n");
+    const doc = await vscode.workspace.openTextDocument(f);
+    await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One });
+    for (const [needle, label] of [["x \\in", "en línea"], ["a&=b", "align"]]) {
+      const hovers = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", doc.uri, doc.positionAt(doc.getText().indexOf(needle)));
+      const md = hovers.flatMap((h) => h.contents).map((c) => (typeof c === "string" ? c : (c as vscode.MarkdownString).value)).join("\n");
+      const b64 = /data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)/.exec(md)?.[1];
+      assert.ok(b64, `SVG de la fórmula (${label})`);
+      const svg = Buffer.from(b64, "base64").toString("utf8");
+      assert.ok(svg.startsWith("<svg"), label);
+      assert.ok(!svg.includes("data-mjx-error") && !svg.includes("merror"), `sin errores de MathJax (${label}): \\R definido`);
+    }
+  });
+
+  await step("F2: renombrar una etiqueta en todo el proyecto", async () => {
+    const doc = await vscode.workspace.openTextDocument(main);
+    const at = doc.positionAt(doc.getText().indexOf("sec:intro") + 2);
+    const edit = await vscode.commands.executeCommand<vscode.WorkspaceEdit>("vscode.executeDocumentRenameProvider", doc.uri, at, "sec:inicio");
+    const edits = edit.entries().flatMap(([, es]) => es);
+    assert.ok(edits.length >= 2, `\\label y \\ref: ${edits.length}`);
+    assert.ok(edits.every((e) => e.newText === "sec:inicio"));
+  });
+
+  await step("Drive: bloqueo del equipo y exportar ZIP", async () => {
+    // solo en proyectos de Overfree (.folio) o carpetas sincronizadas; la de prueba no lo es hasta crear .folio
+    mkdirSync(path.join(ws, ".folio"), { recursive: true });
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(path.join(ws, "capitulo.tex")), { viewColumn: vscode.ViewColumn.One });
+    await vscode.window.showTextDocument(main, { viewColumn: vscode.ViewColumn.One });
+    const lockFile = await waitFor("lock.json", () => existsSync(path.join(ws, ".folio", "lock.json")) && path.join(ws, ".folio", "lock.json"));
+    const lock = JSON.parse(readFileSync(lockFile, "utf8"));
+    assert.equal(lock.host, (await import("node:os")).hostname());
+    const zip = path.join(path.dirname(ws), "folio-export-test.zip");
+    await vscode.commands.executeCommand("folio.exportZip", vscode.Uri.file(zip));
+    const names = Object.keys(unzipSync(new Uint8Array(readFileSync(zip))));
+    assert.ok(names.includes("main.tex") && names.includes("refs.bib") && names.includes("main.pdf"), names.join(", "));
+    assert.ok(!names.some((n) => n.startsWith(".folio") || /\.(aux|log)$/.test(n)), "sin .folio ni auxiliares");
   });
 
   await step("actualizar: se encuentra el CLI del editor (alternativa a la API)", async () => {

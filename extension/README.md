@@ -29,6 +29,10 @@ Las herramientas de [Overfree](https://github.com/ZuNeR0o/overfree) dentro de tu
   proyecto, `\cite` con las entradas de los `.bib`, archivos en `\includegraphics`/`\input` y paquetes.
 - **Esquema** de secciones en la vista *Outline*, las migas de pan y `Ctrl+Shift+O`.
 - **Ir a la definición** (`F12` / `Ctrl+Clic`): de `\ref` a su `\label` y de `\cite` a su entrada del `.bib`, en cualquier archivo del proyecto. `\input`, `\include`, `\includegraphics` y `\bibliography` son enlaces.
+- **Vista previa de fórmulas** al pasar el ratón (MathJax, con los `\newcommand` del proyecto).
+- **F2 en una etiqueta**: renombra el `\label` y todas sus referencias en el proyecto.
+- **Varios equipos con Drive/OneDrive/Dropbox**: aviso si el proyecto está abierto en otro equipo y de las copias en conflicto.
+- **Exportar en ZIP** (sin auxiliares, con el PDF) para entregar o subir a Overleaf.
 - **Al pasar el ratón**: autor, título y año de una cita; el texto alrededor del `\label` de una referencia; la miniatura de una imagen.
 - **Correcciones rápidas** (`Ctrl+.`) en los avisos de la revisión: `sin` → `\sin`, `$$…$$` → `\[…\]`, comillas rectas → ``` ``…'' ```.
 - **Esquema del proyecto** en la barra lateral de Overfree, con los capítulos de los `\input`/`\include`.

@@ -2,7 +2,7 @@
   "name": "folio-latex",
   "displayName": "Overfree LaTeX",
   "description": "Lo mejor de Overfree dentro de VS Code y Antigravity: compilación con el TeX del sistema, errores explicados en español, visor PDF con SyncTeX, revisión en vivo, revisión del proyecto, tablas desde Excel/CSV y referencias por DOI.",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "publisher": "zuner0o",
   "license": "AGPL-3.0-only",
   "icon": "media/icon.png",
@@ -205,6 +205,12 @@
         "title": "Guardar PDF como…",
         "category": "Overfree",
         "icon": "$(save-as)"
+      },
+      {
+        "command": "folio.exportZip",
+        "title": "Exportar proyecto en ZIP",
+        "category": "Overfree",
+        "icon": "$(file-zip)"
       }
     ],
     "keybindings": [
@@ -570,6 +576,16 @@
           "type": "boolean",
           "default": true,
           "description": "Al abrir el editor (como mucho una vez por hora), buscar una versión nueva de la extensión en GitHub Releases y ofrecer instalarla."
+        },
+        "folio.mathPreview": {
+          "type": "boolean",
+          "default": true,
+          "description": "Vista previa de las fórmulas al pasar el ratón."
+        },
+        "folio.sync.warnings": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Avisar si el proyecto está abierto en otro equipo (carpetas en Google Drive, OneDrive…) y de las copias en conflicto. Guarda `.folio/lock.json` en el proyecto."
         }
       }
     },
@@ -605,6 +621,7 @@
     "@types/vscode": "1.97.0",
     "@vscode/vsce": "^3.2.0",
     "esbuild": "^0.25.0",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "mathjax-full": "3.2.2"
   }
 }

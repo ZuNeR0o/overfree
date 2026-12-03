@@ -17,7 +17,7 @@ import { engineFromSource, resolveProject } from "../src/texproject";
 import { toSnippet } from "../src/snippet";
 import { appLocations, listAppProjects } from "../src/projects";
 import { newer, pickUpdate } from "../src/releases";
-import { argAt, endOf, findBibEntry, findLabel, quickFix } from "../src/texargs";
+import { argAt, conflictOriginal, endOf, findBibEntry, findLabel, labelOccurrences, mathAt, mathMacros, quickFix } from "../src/texargs";
 
 const tests: [string, () => Promise<void> | void][] = [];
 const test = (name: string, fn: () => Promise<void> | void) => tests.push([name, fn]);
@@ -52,6 +52,36 @@ echo "bibtex $1" >> tools.txt
 }
 
 const isWin = process.platform === "win32";
+
+test("fórmulas: mathAt y macros", () => {
+  const t = "Sea $x^2$ y \\(y\\) % $no$\n\\[ a+b \\]\n\\begin{equation}\\label{eq:1}\n  E=mc^2\n\\end{equation}\n\\begin{align}\n a&=1\n\\end{align}\nPrecio 5\\$ fijo";
+  assert.deepEqual(mathAt(t, t.indexOf("x^2")), { tex: "x^2", display: false, start: 4, end: 9 });
+  assert.equal(mathAt(t, t.indexOf("y\\)"))?.display, false);
+  assert.equal(mathAt(t, t.indexOf("$no$") + 1), null, "comentario");
+  assert.deepEqual(mathAt(t, t.indexOf("a+b")), { tex: "a+b", display: true, start: t.indexOf("\\["), end: t.indexOf("\\]") + 2 });
+  assert.equal(mathAt(t, t.indexOf("mc^2"))?.tex, "E=mc^2", "equation sin \\label");
+  assert.equal(mathAt(t, t.indexOf("a&=1"))?.tex, "\\begin{align*}\n a&=1\n\\end{align*}");
+  assert.equal(mathAt(t, t.indexOf("fijo")), null, "\\$ no abre fórmula");
+  const br = "a\\\\[1em] b \\[ z \\]";
+  assert.equal(mathAt(br, br.indexOf(" b "))?.tex, undefined, "\\\\[1em] no es \\[");
+  assert.equal(mathAt(br, br.indexOf("z"))?.tex, "z");
+  assert.equal(
+    mathMacros("\\newcommand*{\\R}{\\mathbb{R}}\n% \\newcommand{\\X}{x}\n\\renewcommand\\v[1]{\\mathbf{#1}}\n\\DeclareMathOperator*{\\argmax}{arg\\,max}"),
+    "\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand\\v[1]{\\mathbf{#1}}\n\\newcommand{\\argmax}{\\operatorname*{arg\\,max}}",
+  );
+});
+
+test("etiquetas: labelOccurrences y copias en conflicto", () => {
+  const t = "\\label[lema]{fig:a} ver \\ref{fig:a}, \\cref{fig:b, fig:a} y \\eqref{fig:ab} % \\ref{fig:a}";
+  const occ = labelOccurrences(t, "fig:a");
+  assert.equal(occ.length, 3);
+  for (const o of occ) assert.equal(t.slice(o.start, o.end), "fig:a");
+  assert.equal(conflictOriginal("main (1).tex"), "main.tex");
+  assert.equal(conflictOriginal("refs [Conflict].bib"), "refs.bib");
+  assert.equal(conflictOriginal("cap (borrador).tex"), null);
+  assert.equal(conflictOriginal("main (Ana's conflicted copy 2026-12-02).tex"), "main.tex");
+  assert.equal(conflictOriginal("main.tex"), null);
+});
 
 test("validMain: mismas reglas que la app", () => {
   assert.ok(validMain("main.tex"));

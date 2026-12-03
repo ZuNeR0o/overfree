@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { outline } from "../../src/outline";
-import { argAt, findBibEntry, findLabel } from "./texargs";
+import { argAt, findBibEntry, findLabel, labelOccurrences, REF_CMDS } from "./texargs";
 import { isInside, type TexProject } from "./texproject";
 import { projectTexts } from "./tools";
 
@@ -16,7 +16,7 @@ const SELECTOR: vscode.DocumentSelector = [
   { language: "latex", scheme: "file" },
   { language: "tex", scheme: "file" },
 ];
-const REF = /^(ref|eqref|pageref|autoref|cref|Cref|vref|nameref|labelcref|cpageref)$/;
+const REF = new RegExp(`^(${REF_CMDS})$`);
 const CITE = /cite/i;
 const IMG_EXT = ["", ".pdf", ".png", ".jpg", ".jpeg", ".eps", ".svg"];
 
@@ -123,6 +123,38 @@ export function registerNavigation(ctx: vscode.ExtensionContext, getProject: Get
     },
   };
 
+  // ---------- F2: renombrar una etiqueta en \label y en todas sus referencias ----------
+  const rename: vscode.RenameProvider = {
+    prepareRename(doc, pos) {
+      const a = argUnderCursor(doc, pos);
+      if (!a || (a.cmd !== "label" && !REF.test(a.cmd))) throw new Error("Solo se pueden renombrar etiquetas (\\label, \\ref…).");
+      return { range: a.range, placeholder: a.key };
+    },
+    async provideRenameEdits(doc, pos, newName) {
+      const a = argUnderCursor(doc, pos);
+      if (!a || (a.cmd !== "label" && !REF.test(a.cmd))) return null;
+      const project = await getProject(doc);
+      if (!project) return null;
+      if (!newName.trim() || /[{},%\\\s]/.test(newName)) throw new Error("Nombre de etiqueta no válido (sin espacios, llaves, comas, % ni \\).");
+      const edit = new vscode.WorkspaceEdit();
+      for (const f of await projectTexts(project, /\.tex$/i)) {
+        const occ = labelOccurrences(f.text, a.key);
+        if (!occ.length) continue;
+        // posiciones sobre el texto leído (el del editor si está abierto)
+        const starts = [0];
+        for (let i = 0; i < f.text.length; i++) if (f.text[i] === "\n") starts.push(i + 1);
+        const at = (off: number) => {
+          let l = starts.length - 1;
+          while (starts[l] > off) l--;
+          return new vscode.Position(l, off - starts[l]);
+        };
+        const uri = vscode.Uri.file(path.join(project.root, f.path));
+        for (const o of occ) edit.replace(uri, new vscode.Range(at(o.start), at(o.end)), newName.trim());
+      }
+      return edit;
+    },
+  };
+
   // ---------- esquema del proyecto entero ----------
   type Node = { label: string; uri: vscode.Uri; line: number; level: number; children: Node[] };
   const changed = new vscode.EventEmitter<void>();
@@ -164,6 +196,7 @@ export function registerNavigation(ctx: vscode.ExtensionContext, getProject: Get
     vscode.languages.registerDefinitionProvider(SELECTOR, definitions),
     vscode.languages.registerDocumentLinkProvider(SELECTOR, links),
     vscode.languages.registerHoverProvider(SELECTOR, hover),
+    vscode.languages.registerRenameProvider(SELECTOR, rename),
     vscode.window.registerTreeDataProvider("folio.outline", tree),
     vscode.workspace.onDidChangeTextDocument((e) => /\.tex$/i.test(e.document.fileName) && rebuildSoon()),
     vscode.window.onDidChangeActiveTextEditor((ed) => ed && /\.tex$/i.test(ed.document.fileName) && rebuildSoon()),

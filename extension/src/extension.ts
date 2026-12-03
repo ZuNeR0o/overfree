@@ -1,6 +1,7 @@
 // Overfree para VS Code y Antigravity (fork de VS Code): mismo .vsix para los dos.
 
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { zipSync, type Zippable } from "fflate";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { parseLog } from "../../src/logparse";
@@ -14,6 +15,9 @@ import { wordCount } from "../../src/outline";
 import { registerEditing } from "./editing";
 import { listAppProjects } from "./projects";
 import { checkForUpdate } from "./update";
+import { registerMathHover } from "./mathPreview";
+import { releaseLocks, watchProject } from "./sync";
+import { conflictOriginal } from "./texargs";
 import { addReferenceByDoi, insertFile, pasteTable, projectTexts, registerDrop } from "./tools";
 
 const isLatex = (doc: vscode.TextDocument) => doc.languageId === "latex" || doc.languageId === "tex" || /\.(tex|ltx)$/i.test(doc.fileName);
@@ -91,6 +95,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     autoItem.show();
     tools.setState(`${p ? ENGINE_NAMES[p.engine] : "LaTeX"}${setting === "auto" ? " (auto)" : ""}`, on);
     if (p) {
+      void watchProject(p);
       const files = await projectTexts(p, /\.tex$/i);
       wordsItem.text = `${wordCount(files, p.main).toLocaleString("es")} palabras`;
       wordsItem.tooltip = `Palabras del documento (${p.main} y sus \\input), sin fórmulas ni comandos`;
@@ -241,6 +246,7 @@ export function activate(ctx: vscode.ExtensionContext) {
       if (e.affectsConfiguration("folio.checks.enabled") && !cfg().get<boolean>("checks.enabled", true)) diags.checks.clear();
     }),
     registerDrop(projectFor),
+    registerMathHover(projectFor),
   );
   const active = vscode.window.activeTextEditor?.document;
   if (active && isLatex(active)) {
@@ -313,6 +319,35 @@ export function activate(ctx: vscode.ExtensionContext) {
     if (uri) await vscode.commands.executeCommand("vscode.openFolder", uri, { forceNewWindow: false });
   });
   command("folio.checkForUpdates", () => checkForUpdate(ctx, true));
+  // `to`: destino sin diálogo (lo usan las pruebas)
+  command("folio.exportZip", async (to?: vscode.Uri) => {
+    const p = await projectFor();
+    if (!p) return void vscode.window.showWarningMessage("Overfree: abre un archivo .tex del proyecto.");
+    const dest = to instanceof vscode.Uri ? to : await vscode.window.showSaveDialog({
+      defaultUri: vscode.Uri.file(path.join(path.dirname(p.root), `${path.basename(p.root)}.zip`)),
+      filters: { ZIP: ["zip"] },
+      saveLabel: "Exportar",
+    });
+    if (!dest) return;
+    await vscode.workspace.saveAll(false);
+    // sin auxiliares de LaTeX, ZIPs, ocultos (.env, .gitignore…) ni copias en conflicto de Drive
+    const AUX = /\.(aux|log|synctex\.gz|fls|fdb_latexmk|out|toc|lof|lot|blg|bcf|run\.xml|nav|snm|vrb|xdv|dvi|zip)$/i;
+    const files = (await listProjectFiles(p.root)).filter((f) => !AUX.test(f) && !f.split("/").some((s) => s.startsWith(".")) && !conflictOriginal(path.posix.basename(f)));
+    const z: Zippable = {};
+    // con el PDF compilado aunque todavía no se haya copiado al proyecto
+    const pdfRel = path.relative(p.root, pdfTarget(p)).replace(/\\/g, "/");
+    const built = path.join(buildDir(p.root), p.main.replace(/^.*[/\\]/, "").replace(/\.tex$/i, ".pdf"));
+    try {
+      for (const f of files) z[f] = await readFile(path.join(p.root, f));
+      if (!z[pdfRel]) await readFile(built).then((b) => (z[pdfRel] = b), () => undefined);
+      await writeFile(dest.fsPath, zipSync(z, { level: 6 }));
+    } catch (e) {
+      return void vscode.window.showErrorMessage(`Overfree: no se pudo exportar el ZIP (${e instanceof Error ? e.message : e}).`);
+    }
+    if (to) return;
+    const open = await vscode.window.showInformationMessage(`Overfree: ${Object.keys(z).length} archivos exportados a ${path.basename(dest.fsPath)}.`, "Mostrar en la carpeta");
+    if (open) void vscode.commands.executeCommand("revealFileInOS", dest);
+  });
   command("folio.savePdfAs", async () => {
     const p = await projectFor();
     if (!p) return void vscode.window.showWarningMessage("Overfree: abre un archivo .tex del proyecto.");
@@ -411,4 +446,5 @@ export function activate(ctx: vscode.ExtensionContext) {
 
 export function deactivate() {
   abortRunning();
+  releaseLocks();
 }

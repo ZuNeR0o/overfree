@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.1.15
+
+- **Vista previa de fórmulas** al pasar el ratón por `$…$`, `\(…\)`, `\[…\]`, `equation`, `align`… Usa los `\newcommand` y `\DeclareMathOperator` del proyecto. Ajuste `folio.mathPreview`.
+- **F2 para renombrar una etiqueta**: cambia el `\label` y todas sus referencias (`\ref`, `\eqref`, `\cref{a,b}`…) en todos los archivos del proyecto.
+- **Proyectos en Google Drive, OneDrive o Dropbox**: avisa si el proyecto está abierto en otro equipo (`.folio/lock.json`, renovado cada 2 minutos) y de las copias en conflicto (`main (1).tex`), con botón para compararlas. Ajuste `folio.sync.warnings`.
+- **Exportar proyecto en ZIP** (botón *ZIP* en Herramientas): sin auxiliares, ocultos ni copias en conflicto, con el PDF. Listo para entregar o subir a Overleaf.
+
 ## 0.1.14
 
 - **Actualización automática en Antigravity**: Antigravity rechaza las dos vías de instalación del editor («No Servers»). Ahora se instala con el CLI del propio editor (su ejecutable + `out/cli.js`, como `antigravity --install-extension`), sin depender de dónde esté la carpeta `bin`.
