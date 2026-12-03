@@ -2,7 +2,7 @@
 // el editor no la actualiza solo): consulta, pregunta, descarga el .vsix e instala.
 
 import { spawn } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
@@ -100,17 +100,15 @@ export async function checkForUpdate(ctx: vscode.ExtensionContext, manual = fals
   if (reload) void vscode.commands.executeCommand("workbench.action.reloadWindow");
 }
 
-/** CLI del editor (`code`, `antigravity`…): <instalación>/resources/app → <instalación>/bin. */
-export function editorCli(): string | null {
-  const bin = path.join(vscode.env.appRoot, "..", "..", "bin");
-  const win = process.platform === "win32";
-  try {
-    // sin code-tunnel, copilot-shim…
-    const name = readdirSync(bin).find((n) => !n.includes("-") && (win ? n.endsWith(".cmd") : !n.includes(".")));
-    return name ? path.join(bin, name) : null;
-  } catch {
-    return null;
-  }
+/** CLI del editor (`code`, `antigravity`…) sin buscar su carpeta bin (cambia según versión y sistema):
+ * el ejecutable del editor con ELECTRON_RUN_AS_NODE y <appRoot>/out/cli.js, igual que hacen bin/code y code.cmd. */
+export function editorCli(): { exe: string; args: string[]; env: NodeJS.ProcessEnv } | null {
+  const cli = path.join(vscode.env.appRoot, "out", "cli.js");
+  if (!existsSync(cli)) return null;
+  const env: NodeJS.ProcessEnv = { ...process.env, ELECTRON_RUN_AS_NODE: "1" };
+  // sin esto el CLI reenvía la orden a la ventana abierta, que es la que responde «No Servers»
+  delete env.VSCODE_IPC_HOOK_CLI;
+  return { exe: process.execPath, args: [cli], env };
 }
 
 /** Instala el .vsix. Algunos editores basados en VS Code (Antigravity) rechazan el comando de la API
@@ -126,12 +124,9 @@ async function installVsix(file: vscode.Uri) {
     }
   }
   const cli = editorCli();
-  if (!cli) throw new Error(errors.join("; "));
-  const win = process.platform === "win32";
+  if (!cli) throw new Error(`${errors.join("; ")}; CLI: no está ${path.join(vscode.env.appRoot, "out", "cli.js")}`);
   await new Promise<void>((resolve, reject) => {
-    const q = (a: string) => (win ? `"${a}"` : a);
-    // .cmd necesita shell en Windows; las rutas van entre comillas (vienen del editor, no del usuario)
-    const p = spawn(q(cli), ["--install-extension", q(file.fsPath), "--force"], { shell: win, windowsHide: true });
+    const p = spawn(cli.exe, [...cli.args, "--install-extension", file.fsPath, "--force"], { env: cli.env, windowsHide: true });
     let out = "";
     p.stdout?.on("data", (d) => (out += d));
     p.stderr?.on("data", (d) => (out += d));

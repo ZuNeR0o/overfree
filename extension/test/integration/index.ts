@@ -332,8 +332,10 @@ export async function run() {
 
   await step("actualizar: se encuentra el CLI del editor (alternativa a la API)", async () => {
     const cli = editorCli();
-    assert.ok(cli && existsSync(cli), `CLI: ${cli}`);
-    assert.match(execFileSync(cli, ["--version"], { encoding: "utf8" }), /^\d+\.\d+/);
+    assert.ok(cli, "out/cli.js del editor");
+    assert.match(execFileSync(cli.exe, [...cli.args, "--version"], { env: cli.env, encoding: "utf8" }), /^\d+\.\d+/);
+    // y sabe listar extensiones sin la ventana (la vía que usa para instalar)
+    assert.match(execFileSync(cli.exe, [...cli.args, "--list-extensions"], { env: cli.env, encoding: "utf8" }), /folio-latex|^$/m);
   });
 
   await step("captura de la interfaz", async () => {

@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.1.14
+
+- **Actualización automática en Antigravity**: Antigravity rechaza las dos vías de instalación del editor («No Servers»). Ahora se instala con el CLI del propio editor (su ejecutable + `out/cli.js`, como `antigravity --install-extension`), sin depender de dónde esté la carpeta `bin`.
+
 ## 0.1.13
 
 - **El PDF se guarda en la carpeta del proyecto** en cada compilación (`main.tex` → `main.pdf`). Antes solo quedaba en la carpeta de compilación.
